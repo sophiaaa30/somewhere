@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <title>Little World C — concept reference</title>
+  <rect width="120" height="120" rx="26" fill="#E7EDF1"/>
+  <circle cx="60" cy="60" r="43" fill="#C9D6DF"/>
+  <circle cx="79" cy="38" r="12" fill="#F4E6D5"/>
+  <path d="M21 73 L46 37 L64 61 L81 49 L99 77 Q92 100 60 103 Q30 99 21 73Z" fill="#93ADB9"/>
+  <path d="M21 76 Q40 66 60 78 T99 76 Q89 103 60 103 Q29 100 21 76Z" fill="#7D9EAF"/>
+</svg>

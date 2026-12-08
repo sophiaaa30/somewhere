@@ -46,3 +46,17 @@
 - Built-in covers use distinct illustrations with visual selection. Existing illustration IDs and uploaded covers are retained.
 - Tags are user-defined, with previous tags available as suggestions. Travel party is optional and can be Solo or With others.
 - With others supports optional companion names or nicknames on the trip, shown in Trips and Memories.
+
+## V1.1 first delivery · ENH-03, ENH-06, ENH-07, ENH-08
+
+- Home keeps Little World and one Plan a trip button. On mobile the upcoming trip precedes the overview. Trips counts completed trips; Places counts visited and saved, with Visit again included in visited.
+- Annual stats count dated completed trips that overlap the current calendar year. Travel days count only the portion inside that year. Half-day travel counts as half a day. Undated trips remain in lifetime totals where applicable.
+- On This Day matches prior-year travel dates, including each day of a multi-day trip. The fallback is a completed trip that spanned this month in an earlier year, then a completed trip including undated memories. The automatic choice is stable on a given day and Rediscover can rotate multiple matches.
+- Profile is local and optional. Existing Settings is still directly reachable, and the right-hand navigation entry leads to Profile. A completed trip can be saved to favourites. The onboarding guide can be dismissed and reopened.
+- Linked journal previews use a short plain-text excerpt and the first existing photo. The full entry and independent Journal are retained.
+
+## Homepage and navigation follow-up
+
+- The homepage heading is Where to next? and the overview remains Your travel at a glance. The standalone annual statistics panel is removed.
+- The settings icon opens Settings directly. The previous Profile route forwards to Settings; previously saved optional profile data remains compatible with backups.
+- Getting started is a collapsible guide in Settings. Favourite memories and the travel footprint are available in Memories.

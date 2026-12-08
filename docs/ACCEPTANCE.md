@@ -45,3 +45,9 @@ Prefer vertical slices with tests and demo checkpoints; don't present a mockup a
 A Chromium smoke run against the production build covered trip creation, date changes preserving relative activity days and times, explicit activity moves, budget totals, saved places, the mobile-width Inbox, completed trips sharing the same record, photo import and cover retention, journal autosave, locale switching, ZIP export and restore, invalid backup protection, demo isolation, and offline reload. The run used a 390 px mobile viewport and a fresh browser profile for the restore.
 
 Safari, iOS and Android real-device installation, memory use with large albums, and a live static deployment still require verification.
+
+## V1.1 stages 0 and A
+
+Chromium tests using isolated data passed the V1 ZIP restore, same-origin V1 database reopening after a hard reload, optional nickname and avatar, dismissed and reopened onboarding, linked journal summary, favourite memory, and V1.1 ZIP round trip into a new browser profile. The restored profile and favourites remained available after an offline reload. A subsequent simulated service-worker release showed the manual update prompt and activated after confirmation.
+
+Date checks covered a multi-day trip crossing New Year, leap-day matching, stable selection and rotation, cancelled/future exclusions, and the month/random/empty fallbacks. The checked mobile viewport was 390 px. Physical iOS/Android and Safari testing remain pending.

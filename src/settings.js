@@ -4,11 +4,14 @@ import { action, currencyField, dateText, field, form, h, heading, t } from './u
 export function settings(ctx) {
   const size = ctx.data.photos.reduce((sum,photo) => sum + photo.blob.size,0);
   return heading(t('Settings','設定')) + `<div class="stack settings-stack">
+    <details class="panel settings-guide"><summary>${t('Getting started','使用指南')}</summary>
+      <p>${t('Plan a trip, save places and revisit your memories. Your records stay in this browser. Export a ZIP from Settings to keep a backup.','規劃旅行、收藏景點，並回顧你的旅程。資料保存在這個瀏覽器，可從設定匯出 ZIP 備份。')}</p>
+    </details>
     ${form('settings',field('language',t('Language','語言'),ctx.prefs.language,{options:[['en','English'],['zh-TW','繁體中文']]}) +
       currencyField('currency',t('Default currency','預設幣別'),ctx.prefs.currency) +
       field('quality',t('Photo quality for new imports','新匯入照片的畫質'),ctx.prefs.quality,{options:[
         ['saver',t('Saver · 1280 px','節省空間 · 1280 px')],['standard',t('Standard · 1920 px','標準 · 1920 px')],['high',t('High · 2560 px','高畫質 · 2560 px')]]}))}
-    <section class="panel stack"><h2>${t('Storage and backup','儲存與備份')}</h2><p>${ctx.data.photos.length} ${t('photos','張照片')} · ${(size / 1000000).toFixed(1)} MB</p>
+    <section class="panel stack" id="storage-backup"><h2>${t('Storage and backup','儲存與備份')}</h2><p>${ctx.data.photos.length} ${t('photos','張照片')} · ${(size / 1000000).toFixed(1)} MB</p>
     <p>${t('Records are stored in this browser. To move them to another device, export a backup and restore it there.', '紀錄儲存在此瀏覽器。若要換裝置，請匯出備份後在另一台裝置還原。')}</p>
     <p class="muted">${t('Last export','上次匯出')} · ${ctx.prefs.lastBackupAt ? dateText(ctx.prefs.lastBackupAt) : t('None yet','尚未匯出')}</p>
     <div class="actions">${action('export',t('Export ZIP','匯出 ZIP'),'primary')}${action('storage',t('Check browser storage','查看瀏覽器儲存'))}</div>

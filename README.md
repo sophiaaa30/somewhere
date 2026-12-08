@@ -37,3 +37,9 @@ See [decisions](docs/DECISIONS.md) and [acceptance scenarios](docs/ACCEPTANCE.md
 ## GitHub Pages
 
 Set the repository's **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. The Pages workflow builds and deploys on pushes to `main`, and can also be run manually from **Actions**. The deployed PWA supports repository subpaths.
+
+## V1.1 · First delivery
+
+The home dashboard pairs the Little World illustration with Where to next?, visited / saved place counts, and local memory rediscovery. The settings icon opens Settings directly, including Getting started. Memories includes travel statistics, favourite trips and linked journal summaries. Journal remains independently accessible.
+
+The existing database and ZIP format are used. Favourite status and any existing nickname, avatar photo reference or onboarding preference are included in a full backup. The update notice lets users choose when the installed app reloads.

@@ -28,9 +28,9 @@ export function change(operations) {
         await db.trips.put({...value, revision:(previous?.revision || 0) + 1});
       } else await db[table].put(value);
     }
-    const owners = await Promise.all(['trips', 'places', 'journals'].map(table => db[table].toArray()));
+    const owners = await Promise.all(['trips', 'places', 'journals', 'settings'].map(table => db[table].toArray()));
     const used = new Set(owners.flat().flatMap(record => [
-      ...(record.album || []).map(entry => entry.photoId), ...(record.photoIds || []), record.coverPhoto, record.photoId,
+      ...(record.album || []).map(entry => entry.photoId), ...(record.photoIds || []), record.coverPhoto, record.photoId, record.avatarPhotoId,
     ]));
     const unused = (await db.photos.toCollection().primaryKeys()).filter(photoId => !used.has(photoId));
     await db.photos.bulkDelete(unused);
@@ -62,8 +62,8 @@ export function status(trip) {
   return trip.endDate >= now ? 'traveling' : 'elapsed';
 }
 
-export async function importPhoto(file, quality) {
-  const edge = { saver: 1280, standard: 1920, high: 2560 }[quality] || 1920;
+export async function importPhoto(file, quality, maxEdge) {
+  const edge = maxEdge ?? ({ saver: 1280, standard: 1920, high: 2560 }[quality] || 1920);
   const image = await createImageBitmap(file);
   let blob, width, height;
   try {
@@ -108,6 +108,7 @@ export async function inspectBackup(file) {
   const string = value => typeof value === 'string';
   const list = (value, test) => Array.isArray(value) && value.every(test);
   const photoRef = value => !value || photoIds.has(value);
+  if (data.settings.some(prefs => !photoRef(prefs.avatarPhotoId))) throw Error('Invalid avatar photo reference');
   const named = record => record && validId(record.id) && string(record.title);
   for (const trip of data.trips) {
     if (!named(trip) || !['half', 'day', 'multi'].includes(trip.type) ||

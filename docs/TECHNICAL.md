@@ -42,3 +42,11 @@ Manifest, icons, service worker and offline app shell. First load needs network;
 
 ## Nonfunctional requirements
 Zero recurring cost target; local privacy; persistence after refresh; offline core; responsive desktop/tablet/mobile; Chrome/Safari/iOS/Android test targets; accessible focus/contrast and non-drag controls; localized interface; clear errors; migrations; isolated demo data; image performance. Actual implementation and browser testing remain outstanding.
+
+## V1.1 first delivery implementation
+
+The app remains a static Vite JavaScript site. IndexedDB retains the V1 database names, version and five object stores. Optional Settings fields are `nickname`, `avatarPhotoId` and `introSeen`. A trip may carry `isFavourite`, which resets on duplication. The avatar is resized locally to a maximum edge of 256 px and uses the existing Photos store. A settings reference participates in orphan cleanup and archive validation.
+
+The ZIP manifest remains version 1 because the optional fields use the existing record arrays and binary photos layout. Restoring a V1 ZIP leaves optional features unset. Restore continues to replace data in a transaction after validation and confirmation.
+
+Workbox registers in prompt mode. After the new version is active, subsequent updates show a confirmation before reloading the requesting tab. The first upgrade from V1 can require a hard reload or closing and reopening the installed app, as the old app has no update prompt.

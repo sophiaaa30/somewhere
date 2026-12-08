@@ -1,3 +1,4 @@
+import { pastMemories } from './rediscover.js';
 import { id, today, one, change, importPhoto } from './data.js';
 import { action, amount, dateRange, dateText, empty, field, form, h, heading, icon, link, locationText, t } from './ui.js';
 import { dayOptions, expenseTotals, footprint, partyLabel, tripCard } from './trips.js';
@@ -9,20 +10,29 @@ export function memories(ctx, section) {
   if (section === 'statistics') {
     const metrics = footprint(ctx.data);
     const stats = [[t('Trips','旅行'),metrics.trips],[t('Travel days','旅行天數'),metrics.days],[t('Countries','國家'),metrics.countries],
-      [t('Cities','城市'),metrics.cities],[t('Places','景點'),ctx.data.places.length],[t('Photos','照片'),ctx.data.photos.length],
+      [t('Cities','城市'),metrics.cities],[t('Places','景點'),ctx.data.places.length],[t('Photos','照片'),ctx.data.photos.filter(photo => photo.id !== ctx.prefs.avatarPhotoId).length],
       [t('Journal entries','日記'),ctx.data.journals.filter(entry => entry.status === 'saved').length]];
     return heading(t('Travel footprint','旅行足跡'),link('/memories',t('Back','返回'))) +
-      `<div class="grid">${stats.map(([label,value]) => `<div class="panel"><strong>${value}</strong><p>${h(label)}</p></div>`).join('')}</div>`;
+      `<div class="grid">${stats.map(([label,value]) => `<div class="panel"><strong>${value}</strong><p>${h(label)}</p></div>`).join('')}</div>
+      ${metrics.regions.length ? `<section class="section panel stack"><h2>${t('Visited regions','去過的地區')}</h2><ul class="region-list">${metrics.regions.map(region => '<li>' + h(region) + '</li>').join('')}</ul></section>` : ''}`;
+
   }
   const trips = ctx.data.trips.filter(trip => trip.status === 'completed').sort((a,b) => (b.startDate || '').localeCompare(a.startDate || '') || b.createdAt-a.createdAt);
+  if (section === 'favourites') {
+    const favourites = trips.filter(trip => trip.isFavourite);
+    return heading(t('Favourite memories','最愛回憶'),link('/memories',t('Back','返回'))) +
+      (favourites.length ? `<div class="grid">${favourites.map(trip => tripCard(ctx,trip,'/memories/')).join('')}</div>` :
+        empty(t('Save a completed trip from its memory page.','可在已完成旅行的回顧頁收藏最愛。')));
+  }
   const years = Map.groupBy(trips,year);
-  return heading(t('Memories','回憶'),`<div class="actions">${link('/memories/statistics',t('Footprint','足跡'))}${link('/memories/new',icon('plus') + t('Add a past trip','新增過往旅行'),'primary')}</div>`) +
+  return heading(t('Memories','回憶'),`<div class="actions">${pastMemories(trips).length ? action('surpriseMemory',t('Surprise me','隨機回憶')) : ''}${link('/memories/favourites',t('Favourites','最愛回憶'))}${link('/memories/statistics',t('Footprint','足跡'))}${link('/memories/new',icon('plus') + t('Add a past trip','新增過往旅行'),'primary')}</div>`) +
     ([...years].map(([label, records]) => `<section class="section stack"><h2>${h(label)}</h2><div class="grid">${records.map(trip => tripCard(ctx,trip,'/memories/')).join('')}</div></section>`).join('') ||
       empty(t('Your completed trips will appear here.','完成的旅行會顯示在這裡。')));
 }
 export function memoryPage(ctx, trip) {
-  const entries = ctx.data.journals.filter(entry => entry.tripId === trip.id && entry.status === 'saved');
-  return ctx.cover(trip,'detail-banner') + heading(trip.title,link('/trips/' + trip.id,t('Trip details','旅行詳情')),
+  const entries = ctx.data.journals.filter(entry => entry.tripId === trip.id && entry.status === 'saved').sort((a,b) => a.date.localeCompare(b.date));
+  return ctx.cover(trip,'detail-banner') + heading(trip.title,`<div class="actions">${link('/trips/' + trip.id,t('Trip details','旅行詳情'))}
+    ${trip.status === 'completed' ? action('favouriteMemory',trip.isFavourite ? t('Remove from favourites','取消最愛') : t('Save to favourites','加入最愛')) : ''}</div>`,
     [dateRange(trip),locationText(trip),partyLabel(trip),trip.tags].filter(Boolean).join(' · ')) +
     `<section class="panel stack"><div class="row between"><h2>${t('Album','相簿')}</h2>${link(memoryPath(trip) + '/album',t('Open album','開啟相簿'))}</div>
     <div class="grid photo-grid">${trip.album.slice(0,6).map(entry => `<button class="photo-button" type="button" data-action="viewPhoto:${entry.photoId}"><img class="media" src="${ctx.photo(entry.photoId)}" loading="lazy" alt="${h(entry.caption || t('Album photo','相簿照片'))}"></button>`).join('')}</div></section>
@@ -38,7 +48,15 @@ export function memoryPage(ctx, trip) {
       }).join('') || '<p class="muted">' + t('No scheduled activities.','沒有已安排的行程。') + '</p>'}</section>
     <section class="section panel stack"><h2>${t('Expenses','支出')}</h2><p>${t('Actual spend','實際支出')} · ${h(amount(expenseTotals(trip).actual,trip.currency))}</p></section>
     <section class="section panel stack"><div class="row between"><h2>${t('Journal','日記')}</h2>${link('/journal/new?trip=' + trip.id,t('Write an entry','撰寫日記'))}</div>
-    ${entries.map(entry => link(journalPath(entry),h(entry.title || dateText(entry.date)))).join('') || '<p class="muted">' + t('No linked entries.','沒有連結的日記。') + '</p>'}</section>`;
+    ${entries.map(entry => {
+      const image = ctx.photo(entry.photoIds[0]);
+      const text = textOnly(entry.content).replace(/\s+/g,' ').trim();
+      const excerpt = text.length > 180 ? text.slice(0,180).trimEnd() + '…' : text;
+      return `<a class="journal-summary" href="#${journalPath(entry)}"><div><small>${h(dateText(entry.date))}</small>
+        <strong>${h(entry.title || t('Untitled entry','未命名日記'))}</strong>
+        ${excerpt ? '<p>' + h(excerpt) + '</p>' : ''}</div>
+        ${image ? `<img src="${image}" alt="" loading="lazy">` : ''}</a>`;
+    }).join('') || '<p class="muted">' + t('No linked entries.','沒有連結的日記。') + '</p>'}</section>`;
 }
 export function album(ctx, trip) {
   return heading(t('Album','相簿'),link(memoryPath(trip),t('Back','返回')),trip.title) +
@@ -205,6 +223,26 @@ export async function rememberSubmit(ctx, name, values, element) {
 }
 export async function rememberAction(ctx, value) {
   const [name,key] = value.split(':');
+  if (name === 'surpriseMemory') {
+    const choices = pastMemories(ctx.data.trips);
+    const alternatives = choices.filter(trip => trip.id !== ctx.lastSurprise);
+    const pool = alternatives.length ? alternatives : choices;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    if (picked) {
+      ctx.lastSurprise = picked.id;
+      ctx.go(memoryPath(picked));
+    }
+    return true;
+  }
+  if (name === 'favouriteMemory') {
+    const trip = ctx.find('trips',ctx.parts[1]);
+    if (trip?.status === 'completed') {
+      await one('trips',{...trip,isFavourite:!trip.isFavourite});
+      await ctx.refresh();
+      document.querySelector('[data-action="favouriteMemory"]')?.focus();
+    }
+    return true;
+  }
   if (name === 'format') {
     const editor = document.querySelector('[data-editor]');
     editor.focus();

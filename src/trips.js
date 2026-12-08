@@ -1,3 +1,4 @@
+import { dailyMemory, memoryPool } from './rediscover.js';
 import { coverPicker } from './covers.js';
 import { id, today, one, change, dateCount, offsetDate, tripRecord, status, importPhoto } from './data.js';
 import { action, amount, asset, categories, currencyField, dateRange, dateText, empty, external, field, form, h, heading, icon,
@@ -11,12 +12,15 @@ const completed = data => data.trips.filter(trip => trip.status === 'completed')
 export function footprint(data) {
   const trips = completed(data);
   const cities = new Set();
+  const regions = new Map();
   const countries = new Set();
   for (const trip of trips) {
+    const region = locationText(trip).trim();
+    if (region) regions.set(region.toLowerCase(), region);
     for (const country of (trip.country || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)) countries.add(country);
     for (const city of (trip.city || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)) cities.add((trip.country || '').trim().toLowerCase() + ':' + city);
   }
-  return { trips: trips.length, cities: cities.size, countries: countries.size, days: trips.filter(trip => trip.startDate).reduce((sum, trip) => sum + (trip.type === 'half' ? .5 : trip.dayCount), 0) };
+  return { regions:[...regions.values()].sort(), trips: trips.length, cities: cities.size, countries: countries.size, days: trips.filter(trip => trip.startDate).reduce((sum, trip) => sum + (trip.type === 'half' ? .5 : trip.dayCount), 0) };
 }
 
 export function home(ctx) {
@@ -26,7 +30,19 @@ export function home(ctx) {
   const place = [...data.places].sort((a, b) => b.createdAt - a.createdAt)[0];
   const countdown = next ? Math.max(0, dateCount(today(), next.startDate) - 1) : 0;
   const metrics = footprint(data);
-  const stat = (name, value, symbol) => `<div class="stat"><span class="symbol">${icon(symbol)}</span><div><strong>${value}</strong><small>${name}</small></div></div>`;
+  const date = today();
+  const year = date.slice(0,4);
+  const visited = data.places.filter(place => ['visited','again'].includes(place.status)).length;
+  const pool = memoryPool(data.trips,date);
+  const rediscovered = dailyMemory(pool.entries,date,ctx.memoryRotation || 0);
+  const rediscoveryTitle = pool.kind === 'day' ? t('On This Day','歷史上的今天') :
+    pool.kind === 'month' ? t('This month in your memories','這個月的過往回憶') : t('Rediscover a memory','重溫一段回憶');
+  const yearsAgo = rediscovered?.match ? Number(year) - Number(rediscovered.match.slice(0,4)) : 0;
+
+  const stat = (name, value, symbol, spokenValue = '') => `<div class="stat"><span class="symbol">${icon(symbol)}</span><div>
+    <strong${spokenValue ? ' aria-hidden="true"' : ''}>${h(value)}</strong>
+    ${spokenValue ? '<span class="screen-reader">' + h(spokenValue) + '</span>' : ''}<small>${name}</small>
+  </div></div>`;
   const card = (title, symbol, record, path, caption, missing, preview = '') => {
     const body = `<div class="card-body"><h2>${icon(symbol)}${title}</h2>${record ?
       `<div><h3>${h(record.title)}</h3><p class="muted">${h(caption)}</p></div>` : `<p class="muted">${missing}</p>`}</div>`;
@@ -35,16 +51,25 @@ export function home(ctx) {
   const previews = memory?.album.slice(0, 3).map(photo => ctx.photo(photo.photoId)).filter(Boolean) || [];
   return `<section class="hero">
     <img class="hero-art" src="${asset('landscape.svg')}" alt="">
-    <div class="hero-copy"><h1>somewhere</h1><p class="tagline">${t('Places to go. Memories to keep.','有些地方，想去。有些回憶，想留下。')}</p>
+    <div class="hero-copy"><h1>${t('Where to next?','下一站去哪裡？')}</h1><p class="tagline">${t('Places to go. Memories to keep.','有些地方，想去。有些回憶，想留下。')}</p>
     <p class="support">${t('Your journeys, your places, your stories.','你的旅程、景點與故事。')}</p>
     ${link('/trips/new', icon('plus') + t('Plan a trip','規劃旅行'), 'primary')}</div>
     </section>
-    <section class="section" aria-labelledby="home-stats"><h2 id="home-stats">${t('Your travel at a glance','旅行一覽')}</h2>
-    <div class="stats">${stat(t('Trips','旅行'), metrics.trips,'map')}${stat(t('Cities','城市'), metrics.cities,'building-2')}${stat(t('Places','景點'), data.places.length,'map-pin')}${stat(t('Photos','照片'), data.photos.length,'camera')}</div></section>
-    <section class="section grid" aria-label="${t('Your travel updates','旅行近況')}">
+    <div class="section home-dashboard">
     ${card(t('Upcoming trip','即將出發'), 'calendar-days', next, next && tripPath(next), next && [locationText(next), dateRange(next), status(next) === 'traveling' ? t('Traveling','旅途中') : countdown === 1 ? t('Tomorrow','明天') : t('In ' + countdown + ' days', countdown + ' 天後')].filter(Boolean).join(' · '), t('No upcoming trips yet.','目前沒有即將出發的旅行。'))}
+    <section class="home-stats" aria-labelledby="home-stats"><h2 id="home-stats">${t('Your travel at a glance','旅行一覽')}</h2>
+    <div class="stats">${stat(t('Trips','旅行'), metrics.trips,'map')}${stat(t('Cities','城市'), metrics.cities,'building-2')}${stat(t('Places','景點'), visited + '/' + data.places.length,'map-pin',t(visited + ' visited out of ' + data.places.length + ' saved','已造訪 ' + visited + ' 個，共收藏 ' + data.places.length + ' 個'))}${stat(t('Photos','照片'), data.photos.filter(photo => photo.id !== ctx.prefs.avatarPhotoId).length,'camera')}</div></section>
     ${card(t('Recent memories','近期回憶'), 'images', memory, memory && '/memories/' + memory.id, memory && dateRange(memory), t('Completed trips will appear here.','完成的旅行會顯示在這裡。'), previews.length ? `<div class="memory-strip">${previews.map(url => `<img src="${url}" alt="" loading="lazy">`).join('')}</div>` : '')}
     ${card(t('Recently saved place','最近儲存的景點'), 'map-pin', place, place && '/places/' + place.id, place && [locationText(place), {want:t('Want to go','想去'),visited:t('Visited','已造訪'),again:t('Visit again','想再訪')}[place.status]].filter(Boolean).join(' · '), t('Saved places will appear here.','收藏的景點會顯示在這裡。'))}
+    </div>
+    <section class="section home-secondary">
+      <div class="stack">
+        ${card(rediscoveryTitle,'images',rediscovered?.trip,rediscovered && '/memories/' + rediscovered.trip.id,
+          rediscovered && [dateRange(rediscovered.trip),yearsAgo && t(yearsAgo + (yearsAgo === 1 ? ' year ago' : ' years ago'),yearsAgo + ' 年前')].filter(Boolean).join(' · '),
+          t('Add a past trip to revisit it here.','新增過往旅行，就能在這裡重溫回憶。'))}
+        <div>${pool.entries.length > 1 ? action('rediscoverHome',t('Rediscover','換一段回憶')) :
+          !rediscovered ? link('/memories/new',t('Add a past trip','新增過往旅行')) : ''}</div>
+      </div>
     </section>`;
 }
 const partyOptions = () => [['',t('Unspecified','未指定')],['solo',t('Solo','獨自出遊')],['together',t('With others','與他人同行')]];
@@ -357,7 +382,7 @@ export async function tripAction(ctx, value) {
       const itemIds = new Map(trip.items.map(item => [item.id,id()]));
       const reservationIds = new Map(trip.reservations.map(booking => [booking.id,id()]));
       const copy = tripRecord({
-        ...trip,id:id(),revision:0,title:trip.title + t(' (copy)','（副本）'),createdAt:Date.now(),updatedAt:Date.now(),
+        ...trip,id:id(),revision:0,isFavourite:false,title:trip.title + t(' (copy)','（副本）'),createdAt:Date.now(),updatedAt:Date.now(),
         startDate:'',endDate:'',status:'draft',rating:'',favouriteMoment:'',album:[],
         items:trip.items.map(item => ({...item,id:itemIds.get(item.id)})),
         reservations:trip.reservations.map(booking => ({...booking,id:reservationIds.get(booking.id),reference:''})),

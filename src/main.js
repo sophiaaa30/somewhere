@@ -6,13 +6,15 @@ import { home, trips, tripPage, tripForm, tripSubmit, tripAction, tripDrop } fro
 import { places, placePage, placeForm, placeAction, placeSubmit } from './places.js';
 import { memories, memoryPage, album, journal, journalPage, journalEditor, rememberAction, rememberSubmit, scheduleDraft, flushDraft } from './remember.js';
 import { settings, settingsAction, settingsSubmit } from './settings.js';
-import { registerSW } from 'virtual:pwa-register';
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
 let noticeTimer;
 let urls = new Map();
 let routeVersion = 0;
+let updateAvailable = false;
+let serviceWorkerRegistration;
+let updatingHere = false;
 
 export const ctx = {
   data: null, prefs: defaults, parts: [], day: 1, inbox: false,
@@ -38,6 +40,7 @@ export const ctx = {
 
 async function refresh() {
   const version = ++routeVersion;
+  if (location.hash === '#/profile') history.replaceState(history.state,'','#/settings');
   const parts = location.hash.slice(1).split('?')[0].split('/').filter(Boolean);
   const data = await read();
   if (version !== routeVersion) return;
@@ -69,7 +72,7 @@ async function refresh() {
         place && mode === 'edit' ? placeForm(ctx, place) : place && placePage(ctx, place);
       break;
     case 'memories':
-      view = !key || key === 'statistics' ? memories(ctx, key) :
+      view = !key || ['statistics','favourites'].includes(key) ? memories(ctx, key) :
         key === 'new' ? tripForm(ctx, null, true) :
         trip && mode === 'album' ? album(ctx, trip) : trip && memoryPage(ctx, trip);
       break;
@@ -89,6 +92,10 @@ async function refresh() {
     </div></header>
     ${demo ? '<p class="demo">' + t('Demo data · Separate from personal records','示範資料・與個人資料分開') + '</p>' : ''}
     <p class="offline" ${navigator.onLine ? 'hidden' : ''}>${t('Offline · Local records are available','離線中・本機資料仍可使用')}</p>
+    <aside class="update-note" data-update ${updateAvailable ? '' : 'hidden'}>
+      <span role="status">${t('A Somewhere update is ready.','Somewhere 有新版可用。')}</span>
+      <button type="button" data-action="applyUpdate">${t('Update now','立即更新')}</button>
+    </aside>
     <main id="content" tabindex="-1" class="shell">${view || empty(t('This record could not be found.', '找不到這筆資料。'))}</main><dialog class="modal" id="dialog"></dialog>`;
 }
 
@@ -148,7 +155,8 @@ app.addEventListener('submit', async event => {
   if (button) button.disabled = true;
   try {
     const handler = ['trip','activity','expense','reservation','tripNotes','cover'].includes(name) ? tripSubmit :
-      ['place','addPlace','pickPlace'].includes(name) ? placeSubmit : name === 'settings' || name === 'restore' ? settingsSubmit : rememberSubmit;
+      ['place','addPlace','pickPlace'].includes(name) ? placeSubmit :
+      name === 'settings' || name === 'restore' ? settingsSubmit : rememberSubmit;
     await handler(ctx, name, new FormData(element), element);
   } catch (error) { fail(error, element); }
   finally { if (button) button.disabled = false; }
@@ -170,6 +178,22 @@ app.addEventListener('click', async event => {
   if (name === 'close') { app.querySelector('#dialog').close(); return; }
   button.disabled = true;
   try {
+    if (name === 'applyUpdate') {
+      if (confirm(t('Reload Somewhere now? Save any open edits first.', '立即重新載入 Somewhere？請先儲存正在編輯的內容。'))) {
+        await flushDraft();
+        const nextWorker = serviceWorkerRegistration?.waiting;
+        updatingHere = true;
+        if (nextWorker) nextWorker.postMessage({type:'SKIP_WAITING'});
+        else window.location.reload();
+      }
+      return;
+    }
+    if (name === 'rediscoverHome') {
+      ctx.memoryRotation = (ctx.memoryRotation || 0) + 1;
+      await refresh();
+      document.querySelector('[data-action="rediscoverHome"]')?.focus();
+      return;
+    }
     for (const handler of [tripAction, placeAction, rememberAction, settingsAction]) {
       if (await handler(ctx, name, button)) break;
     }
@@ -197,7 +221,9 @@ app.addEventListener('drop', event => {
   tripDrop(ctx, key, Number(zone.dataset.drop), event.target.closest('[data-drag]')?.dataset.drag).catch(error => fail(error));
 });
 window.addEventListener('hashchange', async () => {
-  try { await flushDraft(); await refresh(); window.scrollTo(0, 0); } catch (error) { fail(error); }
+  try { await flushDraft(); await refresh();
+    if (ctx.parts[0] === 'settings' && ctx.parts[1] === 'storage') document.querySelector('#storage-backup')?.scrollIntoView();
+    else window.scrollTo(0, 0); } catch (error) { fail(error); }
 });
 matchMedia('(min-width: 761px)').addEventListener('change', event => {
   const inbox = app.querySelector('.inbox');
@@ -209,5 +235,22 @@ for (const event of ['offline','online']) window.addEventListener(event, () => {
   const badge = app.querySelector('.offline');
   if (badge) badge.hidden = navigator.onLine;
 });
-if (import.meta.env.PROD) registerSW({ immediate: true });
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const offerUpdate = () => {
+    updateAvailable = Boolean(serviceWorkerRegistration?.waiting && navigator.serviceWorker.controller);
+    const banner = app.querySelector('[data-update]');
+    if (banner) banner.hidden = !updateAvailable;
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (updatingHere) window.location.reload();
+    else offerUpdate();
+  });
+  navigator.serviceWorker.register(asset('sw.js')).then(registration => {
+    serviceWorkerRegistration = registration;
+    const watch = () => registration.installing?.addEventListener('statechange', offerUpdate);
+    registration.addEventListener('updatefound', watch);
+    watch();
+    offerUpdate();
+  }).catch(error => console.error('Somewhere offline registration failed', error));
+}
 seed().then(refresh).catch(error => { app.textContent = 'Storage could not be opened.'; fail(error); });

@@ -5,7 +5,8 @@ export default defineConfig({
   base: './',
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
+      injectRegister: null,
       manifest: {
         id: './',
         name: 'Somewhere',
@@ -22,7 +23,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{html,js,css,png,svg,webmanifest}'], cleanupOutdatedCaches: true },
+      workbox: { clientsClaim:true, globPatterns: ['**/*.{html,js,css,png,svg,webmanifest}'], cleanupOutdatedCaches: true },
     }),
   ],
 });
